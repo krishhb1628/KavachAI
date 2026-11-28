@@ -1,0 +1,11 @@
+# Required Python libraries for KavachAI Phase 1
+pandas
+scikit-learn
+librosa
+numpy
+joblib
+transformers
+datasets
+torch
+accelerate
+soundfile
