@@ -1,0 +1,6 @@
+{
+  "name": "PayGuard UPI",
+  "description": "Interactive 3-screen Mock UPI App prototype with real-time scam-call protection, audio scam simulator, medium-risk cool-off warning, and high-risk guardian PIN lock.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
