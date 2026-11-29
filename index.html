@@ -1,0 +1,2339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>PayGuard UPI — Demo Prototype</title>
+<style>
+  :root {
+    --ink: #0d1526;
+    --ink-2: #2a3547;
+    --muted: #6b7688;
+    --line: #e7eaf0;
+    --surface: #ffffff;
+    --surface-2: #f5f7fb;
+    --brand: #2f2fbf;
+    --brand-2: #4b3ee0;
+    --green: #0f9d58;
+    --green-2: #12b76a;
+    --amber: #f59e0b;
+    --amber-2: #fbbf24;
+    --red: #e11d2e;
+    --red-2: #b31322;
+    --radius: 18px;
+    --shadow: 0 24px 70px rgba(4, 10, 24, 0.45), 0 2px 0 rgba(255, 255, 255, 0.5) inset;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+  }
+
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(900px 520px at 50% -8%, #24365c 0%, rgba(36, 54, 92, 0) 62%),
+      radial-gradient(700px 400px at 82% 110%, #2b1e52 0%, rgba(43, 30, 82, 0) 60%),
+      #070b14;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 12px calc(12px + env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+
+  .stage {
+    width: min(404px, 100%);
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ---------------- phone shell ---------------- */
+  .phone {
+    position: relative;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 860px;
+    background: var(--surface-2);
+    border-radius: 30px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+  }
+
+  .statusbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 18px 2px;
+    font-size: 11px;
+    font-weight: 650;
+    color: #e9edf7;
+    background: #151d33;
+    letter-spacing: .02em;
+  }
+  .statusbar .sb-right { display: flex; gap: 5px; align-items: center; opacity: .85; }
+  .statusbar .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+  /* ---------------- simulator bar ---------------- */
+  .simbar {
+    flex: 0 0 auto;
+    background: #151d33;
+    color: #dbe3f5;
+    padding: 8px 14px 12px;
+  }
+  .simbar-row { display: flex; align-items: center; gap: 10px; }
+  .sim-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: .01em;
+  }
+  .sim-label .spark { font-size: 12px; opacity: .9; }
+
+  .switch { margin-left: auto; position: relative; flex: 0 0 auto; display: inline-flex; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 2; }
+  .switch .track {
+    width: 46px;
+    height: 26px;
+    border-radius: 999px;
+    background: #3a4560;
+    display: block;
+    transition: background .2s ease;
+    position: relative;
+  }
+  .switch .track::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.35);
+    transition: transform .2s ease;
+  }
+  .switch input:checked + .track { background: var(--red); }
+  .switch input:checked + .track::after { transform: translateX(20px); }
+  .switch input:focus-visible + .track { outline: 2px solid #7d8cff; outline-offset: 2px; }
+
+  .sim-note { font-size: 9.5px; color: #8e9ab5; margin-top: 5px; letter-spacing: .015em; }
+  .ai-live-dot {
+    display: inline-block;
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--amber);
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .ai-live-dot.on { background: #12b76a; box-shadow: 0 0 0 2px rgba(18, 183, 106, .18); }
+  .ai-live-dot.off { background: #ef4444; }
+
+  /* ---------------- active call banner ---------------- */
+  .callbar {
+    flex: 0 0 auto;
+    background: linear-gradient(180deg, #2b0b0f, #1d070a);
+    color: #fff;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    padding: 9px 12px 10px;
+    display: none;
+    animation: callbar-in .3s ease both;
+  }
+  .callbar.show { display: block; }
+  @keyframes callbar-in { from { opacity: 0; transform: translateY(-6px); } }
+
+  .call-top { display: flex; align-items: center; gap: 9px; }
+  .call-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 8.5px;
+    font-weight: 750;
+    letter-spacing: .09em;
+    color: #ffb3b9;
+  }
+  .call-live::before {
+    content: "";
+    width: 5px; height: 5px; border-radius: 50%;
+    background: #ff3b4d;
+    animation: blink 1s steps(2, end) infinite;
+  }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .call-num { font-size: 12px; font-weight: 650; letter-spacing: .01em; }
+  .call-dur {
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: #ffc9cd;
+    background: rgba(255,255,255,.08);
+    padding: 1px 6px;
+    border-radius: 6px;
+  }
+  .call-spacer { flex: 1 1 auto; }
+  .call-btn {
+    appearance: none;
+    border: 1px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.08);
+    color: #fff;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .call-btn:hover { background: rgba(255,255,255,.16); }
+  .call-btn.on { background: #fff; color: #7d0b14; border-color: #fff; }
+
+  .wave {
+    display: flex;
+    align-items: center;
+    gap: 2.5px;
+    height: 26px;
+    margin: 7px 0 6px;
+    padding: 0 1px;
+  }
+  .wave span {
+    flex: 1 1 auto;
+    height: 100%;
+    max-width: 4px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #ff7b86, #ff3b4d);
+    transform-origin: center;
+    animation: wave 1s ease-in-out infinite;
+  }
+  .wave.muted { opacity: .45; }
+  .wave.muted span { animation-play-state: paused; transform: scaleY(.2); }
+  @keyframes wave { 0%, 100% { transform: scaleY(.18); } 50% { transform: scaleY(1); } }
+
+  .transcript {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: #ffd9dc;
+    background: rgba(255,255,255,.06);
+    border-radius: 8px;
+    padding: 6px 8px;
+    max-height: 46px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .transcript .tr-line { display: block; opacity: .95; }
+  .transcript .tr-line:last-child { opacity: 1; font-weight: 600; color: #fff; }
+  .transcript .who { color: #ff9aa2; font-weight: 700; margin-right: 4px; }
+  .transcript .idle { color: #d8a9ae; font-style: italic; }
+
+  /* ---------------- screens ---------------- */
+  .screens {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+
+  .screen { display: none; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ---------- payment screen ---------- */
+  #s1 {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: var(--surface-2);
+    -webkit-overflow-scrolling: touch;
+    display: none;
+  }
+  #s1.active { display: block; }
+  #s1::-webkit-scrollbar { width: 0; }
+
+  .app-head {
+    background: linear-gradient(150deg, #1b1a4d 0%, #312a86 55%, #3b32ad 100%);
+    color: #fff;
+    padding: 12px 16px 30px;
+    position: relative;
+    overflow: hidden;
+  }
+  .app-head::after {
+    content: "";
+    position: absolute;
+    width: 220px; height: 220px;
+    right: -90px; top: -120px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.16), rgba(255,255,255,0) 65%);
+  }
+  .brand-row { display: flex; align-items: center; gap: 8px; position: relative; z-index: 1; }
+  .brand-mark {
+    width: 26px; height: 26px;
+    border-radius: 8px;
+    background: linear-gradient(160deg, #fff, #cfd2ff);
+    color: #221f7c;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 0 4px 12px rgba(0,0,0,.25);
+  }
+  .brand-name { font-size: 13.5px; font-weight: 700; letter-spacing: .01em; }
+  .brand-pill {
+    margin-left: auto;
+    font-size: 8.5px;
+    font-weight: 650;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: #d8f7e5;
+    background: rgba(21, 190, 116, .22);
+    border: 1px solid rgba(120, 235, 175, .38);
+    border-radius: 999px;
+    padding: 3px 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .head-title { margin: 14px 0 2px; font-size: 19px; font-weight: 700; letter-spacing: -.01em; position: relative; z-index: 1; }
+  .head-sub { margin: 0; font-size: 11px; color: #c3c2f0; position: relative; z-index: 1; }
+
+  .body { padding: 0 14px 18px; margin-top: -18px; position: relative; z-index: 2; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(20, 30, 60, .06);
+    padding: 12px;
+  }
+
+  .payee { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 42px; height: 42px;
+    flex: 0 0 auto;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 750;
+    color: #fff;
+    background: linear-gradient(150deg, #51565f, #2c3038);
+    letter-spacing: .02em;
+  }
+  .avatar.verified { background: linear-gradient(150deg, #1f9d63, #0b7a4a); }
+  .avatar.trusted { background: linear-gradient(150deg, #3564db, #1e3fa1); }
+  .payee-meta { min-width: 0; flex: 1 1 auto; }
+  .payee-name { font-size: 13.5px; font-weight: 700; letter-spacing: -.005em; display: flex; align-items: center; gap: 5px; }
+  .payee-upi { font-size: 10.5px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge {
+    font-size: 8.5px;
+    font-weight: 750;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    padding: 2.5px 6px;
+    border-radius: 5px;
+    white-space: nowrap;
+  }
+  .badge.danger { color: #b31322; background: #fdecef; border: 1px solid #f6c6cd; }
+  .badge.ok { color: #0a7a4a; background: #e8f8f0; border: 1px solid #bde9d3; }
+  .badge.info { color: #1e3fa1; background: #eaf0ff; border: 1px solid #cad9fb; }
+
+  .chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .chip {
+    appearance: none;
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 5px 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: all .16s ease;
+  }
+  .chip:hover { border-color: #c9d1e0; }
+  .chip.on { background: #eef0ff; border-color: #b9bdf7; color: #26238f; box-shadow: 0 0 0 1px #dfe2ff inset; }
+  .chip .tick { font-size: 9px; color: var(--green); }
+
+  .section-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #8b95a8;
+    margin: 14px 2px 6px;
+  }
+
+  .amount-card { text-align: center; padding: 12px 12px 10px; }
+  .amount-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-bottom: 1px dashed #dfe4ee;
+    padding-bottom: 8px;
+  }
+  .rupee { font-size: 22px; font-weight: 600; color: var(--ink-2); }
+  #amountInput {
+    font: inherit;
+    font-size: 32px;
+    font-weight: 750;
+    letter-spacing: -.02em;
+    color: var(--ink);
+    border: none;
+    outline: none;
+    background: transparent;
+    text-align: center;
+    width: 6.6ch;
+    max-width: 100%;
+    padding: 0;
+  }
+  .amount-card .chips { justify-content: center; }
+
+  .field { display: flex; align-items: center; gap: 8px; padding: 10px 2px; font-size: 12px; }
+  .field + .field { border-top: 1px solid #f0f2f7; }
+  .field label { font-size: 11px; color: var(--muted); flex: 0 0 auto; }
+  #noteInput {
+    font: inherit;
+    font-size: 12px;
+    border: none;
+    outline: none;
+    background: transparent;
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--ink);
+  }
+  #noteInput::placeholder { color: #a8b1c2; }
+  #bankSelect {
+    margin-left: auto;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    background: #fbfcfe;
+    border-radius: 9px;
+    padding: 5px 7px;
+    max-width: 62%;
+  }
+
+  /* risk bar */
+  .risk-card { margin-top: 10px; padding: 10px 12px; }
+  .risk-top { display: flex; align-items: center; gap: 6px; }
+  .risk-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: 0 0 auto; transition: background .3s; }
+  .risk-title { font-size: 11.5px; font-weight: 700; }
+  .risk-pill {
+    margin-left: auto;
+    font-size: 8.5px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #e8f8f0;
+    color: #0a7a4a;
+    transition: all .3s;
+  }
+  .risk-track { height: 5px; border-radius: 99px; background: #e9edf4; margin: 7px 0 6px; overflow: hidden; }
+  #riskFill { height: 100%; width: 22%; border-radius: 99px; background: var(--green); transition: width .4s ease, background .4s ease; }
+  .risk-desc { font-size: 10px; line-height: 1.4; color: var(--muted); }
+
+  .risk-card.medium .risk-dot, .risk-card.medium #riskFill { background: var(--amber); }
+  .risk-card.medium .risk-pill { background: #fef5e3; color: #a1600a; }
+  .risk-card.medium .risk-title { color: #a1600a; }
+  .risk-card.high .risk-dot, .risk-card.high #riskFill { background: var(--red); }
+  .risk-card.high .risk-pill { background: #fdecef; color: #b31322; }
+  .risk-card.high .risk-title { color: #b31322; }
+
+  .pay-btn {
+    appearance: none;
+    border: none;
+    width: 100%;
+    margin-top: 12px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 750;
+    letter-spacing: .01em;
+    color: #fff;
+    background: linear-gradient(135deg, #12b76a, #0b8f52);
+    border-radius: 14px;
+    padding: 13px 16px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(15, 157, 88, .28);
+    transition: transform .12s ease, box-shadow .2s ease, opacity .2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .pay-btn:hover { box-shadow: 0 10px 26px rgba(15, 157, 88, .36); }
+  .pay-btn:active { transform: scale(.985); }
+  .pay-btn[disabled] { background: #ccd3e0; box-shadow: none; cursor: not-allowed; color: #7a8497; }
+  .pay-btn .btn-lock { font-size: 12px; opacity: .8; }
+
+  .foot-note { text-align: center; font-size: 9px; color: #9aa4b7; margin-top: 10px; line-height: 1.5; }
+
+  /* ---------- KavachAI panel ---------- */
+  .ai-panel { margin-top: 10px; padding: 10px 12px 9px; }
+  .ai-head { display: flex; align-items: center; gap: 6px; }
+  .ai-dot {
+    width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto;
+    background: #c7cedb; transition: background .3s, box-shadow .3s ease;
+  }
+  .ai-panel.live .ai-dot { background: #12b76a; box-shadow: 0 0 0 3px rgba(18, 183, 106, .14); }
+  .ai-panel.medium .ai-dot { background: var(--amber); box-shadow: 0 0 0 3px rgba(245, 158, 11, .16); }
+  .ai-panel.high .ai-dot { background: var(--red); box-shadow: 0 0 0 3px rgba(225, 29, 46, .14); }
+  .ai-name { font-size: 11px; font-weight: 750; letter-spacing: .01em; flex: 0 0 auto; }
+  .ai-engine {
+    font-size: 8.5px; color: #98a2b3; min-width: 0; flex: 1 1 auto;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ai-score {
+    margin-left: auto; flex: 0 0 auto;
+    font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: #3d4658;
+  }
+  .ai-panel.high .ai-score { color: var(--red); }
+  .ai-panel.medium .ai-score { color: #a1600a; }
+  .ai-score small { font-size: 8.5px; font-weight: 650; color: #a6afc0; margin-left: 1px; }
+  .ai-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .ai-meter-top { display: flex; align-items: baseline; gap: 4px; }
+  .ai-meter-top span { font-size: 8px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #98a2b3; }
+  .ai-meter-top b { margin-left: auto; font-size: 9.5px; font-weight: 750; color: #4b5468; font-variant-numeric: tabular-nums; }
+  .ai-track { height: 4px; border-radius: 99px; background: #eef1f6; margin-top: 4px; overflow: hidden; }
+  .ai-track i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--brand-2); transition: width .45s ease, background .3s; }
+  .ai-panel.high .ai-track i { background: var(--red); }
+  .ai-panel.medium .ai-track i { background: var(--amber); }
+  .ai-signals { margin-top: 8px; font-size: 9px; line-height: 1.45; color: #8a94a6; }
+  .ai-sig {
+    display: inline-block; margin: 2px 3px 0 0; padding: 1.5px 5px;
+    border-radius: 5px; background: #f4f1ff; border: 1px solid #e3dbff;
+    color: #4b2e9a; font-weight: 650; font-size: 8.5px;
+  }
+  .ai-panel.high .ai-sig { background: #fdeef0; border-color: #f7c8ce; color: #a5101f; }
+  .ai-panel.medium .ai-sig { background: #fff7e8; border-color: #f7e0b3; color: #8a5108; }
+  .ai-api {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px solid #f0f2f7;
+    font-size: 8.5px;
+    color: #98a2b3;
+  }
+  .ai-api[hidden] { display: none; }
+  .ai-api code { font-size: 8.5px; color: #6b7688; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ai-api-btn {
+    margin-left: auto;
+    appearance: none;
+    font: inherit;
+    font-size: 8.5px;
+    font-weight: 700;
+    color: #26238f;
+    background: #eef0ff;
+    border: 1px solid #d7dafc;
+    border-radius: 5px;
+    padding: 2.5px 6px;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .ai-api-btn:hover { background: #e4e7ff; }
+
+  .warn-evidence {
+    display: none;
+    margin: -4px 0 10px;
+    font-size: 9.5px;
+    line-height: 1.45;
+    text-align: center;
+    color: #7a4a06;
+    background: #fff6e5;
+    border: 1px dashed #f0d9a4;
+    border-radius: 9px;
+    padding: 6px 8px;
+  }
+
+  /* ---------- medium risk overlay ---------- */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    background: rgba(11, 16, 30, .55);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    padding: 14px;
+    align-items: center;
+    justify-content: center;
+  }
+  .overlay.active { display: flex; }
+
+  .warn-card {
+    width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 22px;
+    padding: 18px 16px 16px;
+    box-shadow: 0 26px 60px rgba(0,0,0,.4);
+    border-top: 4px solid var(--amber);
+    animation: pop .26s cubic-bezier(.2, .9, .3, 1.2) both;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+
+  .warn-icon {
+    width: 44px; height: 44px;
+    margin: 0 auto 8px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    background: linear-gradient(150deg, #fff3d6, #ffe3a3);
+    color: #b4740a;
+    border: 1px solid #fbd691;
+  }
+  .warn-title { margin: 0; text-align: center; font-size: 16px; font-weight: 750; letter-spacing: -.01em; color: #8a5108; }
+  .warn-sub { margin: 3px 0 0; text-align: center; font-size: 10.5px; color: #97a0b2; }
+  .warn-msg {
+    margin: 10px 0 12px;
+    background: #fffaf0;
+    border: 1px solid #fbe7bd;
+    border-radius: 12px;
+    padding: 9px 10px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    font-weight: 600;
+    color: #7a4a06;
+    text-align: center;
+  }
+
+  .countdown-wrap { display: flex; align-items: center; gap: 12px; justify-content: center; margin: 2px 0 12px; }
+  .ring-wrap { position: relative; width: 92px; height: 92px; flex: 0 0 auto; }
+  .ring { width: 100%; height: 100%; transform: rotate(0deg); }
+  .ring-bg { fill: none; stroke: #f2f4f9; stroke-width: 8; }
+  .ring-fg {
+    fill: none;
+    stroke: var(--amber);
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 263.9;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset .1s linear, stroke .3s;
+  }
+  .ring-num {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    text-align: center;
+  }
+  .ring-num span { font-size: 25px; font-weight: 780; font-variant-numeric: tabular-nums; color: #a1600a; line-height: 1; }
+  .ring-num small { font-size: 8.5px; letter-spacing: .1em; text-transform: uppercase; color: #a9b2c3; margin-top: 3px; }
+
+  .countdown-copy { font-size: 10.5px; line-height: 1.5; color: #71809a; max-width: 160px; }
+  .countdown-copy b { color: var(--ink-2); display: block; font-size: 11.5px; margin-bottom: 3px; }
+
+  .btn {
+    appearance: none;
+    font: inherit;
+    width: 100%;
+    border-radius: 13px;
+    padding: 11px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all .16s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn.cancel-green {
+    background: linear-gradient(135deg, #13b46b, #0a8a50);
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(15, 157, 88, .26);
+  }
+  .btn.cancel-green:hover { filter: brightness(1.04); }
+  .btn.ghost {
+    background: #fff;
+    border-color: #dbe1ec;
+    color: #55617a;
+    margin-top: 8px;
+  }
+  .btn.ghost:hover:not([disabled]) { border-color: #b9c2d4; color: var(--ink); }
+  .btn.ghost[disabled] {
+    background: #f4f6fa;
+    color: #9aa4b6;
+    border-color: #e7ebf3;
+    cursor: not-allowed;
+  }
+  .btn.ghost[disabled] .wait { font-variant-numeric: tabular-nums; opacity: .9; }
+  .btn.ghost.ready { border-color: #f5c26b; color: #8a5108; background: #fffaf0; }
+
+  .ff-link {
+    display: block;
+    margin: 8px auto 0;
+    background: none;
+    border: none;
+    font: inherit;
+    font-size: 9.5px;
+    color: #9aa4b7;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+  .ff-link:hover { color: #6b7688; }
+  .ff-link.hide { visibility: hidden; }
+
+  /* ---------- guardian lock ---------- */
+  .guardian {
+    position: absolute;
+    inset: 0;
+    z-index: 70;
+    display: none;
+    flex-direction: column;
+    color: #fff;
+    background:
+      radial-gradient(600px 320px at 50% -10%, rgba(255,255,255,.16), rgba(255,255,255,0) 60%),
+      linear-gradient(165deg, #b31322 0%, #8e0d18 55%, #5c070e 100%);
+    padding: 12px 16px 14px;
+    overflow-y: auto;
+  }
+  .guardian.active { display: flex; }
+  .guardian::-webkit-scrollbar { width: 0; }
+
+  .g-top { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
+  .g-lock {
+    width: 26px; height: 26px;
+    border-radius: 9px;
+    background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.24);
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+  }
+  .g-kicker { font-size: 8.5px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; color: #ffc2c7; }
+  .g-close {
+    margin-left: auto;
+    appearance: none;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 650;
+    color: #ffe6e8;
+    background: rgba(0,0,0,.2);
+    border: 1px solid rgba(255,255,255,.22);
+    border-radius: 999px;
+    padding: 4px 9px;
+    cursor: pointer;
+  }
+  .g-close:hover { background: rgba(0,0,0,.32); }
+  .g-ai-chip {
+    font-size: 8.5px;
+    font-weight: 750;
+    letter-spacing: .03em;
+    background: #fff;
+    color: #9e0d1a;
+    padding: 3px 7px;
+    border-radius: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .g-title { margin: 12px 0 0; font-size: 21px; font-weight: 780; letter-spacing: -.02em; line-height: 1.15; flex: 0 0 auto; }
+  .g-sub { margin: 5px 0 0; font-size: 11px; line-height: 1.5; color: #ffd4d8; flex: 0 0 auto; }
+
+  .g-summary {
+    margin-top: 11px;
+    background: rgba(0,0,0,.24);
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 14px;
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: 0 0 auto;
+  }
+  .g-amount { font-size: 17px; font-weight: 780; letter-spacing: -.01em; }
+  .g-to { min-width: 0; flex: 1 1 auto; }
+  .g-to small { display: block; font-size: 8px; letter-spacing: .1em; text-transform: uppercase; color: #ffb8be; }
+  .g-to div { font-size: 10.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-high {
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: #fff;
+    color: #9e0d1a;
+    flex: 0 0 auto;
+  }
+
+  .pin-wrap { margin-top: 14px; flex: 0 0 auto; }
+  .pin-head { display: flex; align-items: baseline; gap: 6px; }
+  .pin-head strong { font-size: 11px; font-weight: 700; }
+  .pin-head span { font-size: 9.5px; color: #ffb8be; }
+  .demo-pin {
+    margin-left: auto;
+    font-size: 8.5px;
+    font-weight: 650;
+    color: #ffe1b8;
+    background: rgba(255, 196, 100, .16);
+    border: 1px dashed rgba(255, 210, 140, .5);
+    padding: 2px 6px;
+    border-radius: 5px;
+  }
+  .pin-row { display: flex; gap: 9px; justify-content: center; margin: 9px 0 4px; }
+  .pin-box {
+    width: 46px; height: 50px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 21px;
+    font-weight: 750;
+    color: #fff;
+    background: rgba(0,0,0,.22);
+    border: 1.5px solid rgba(255,255,255,.28);
+    transition: all .18s ease;
+    font-variant-numeric: tabular-nums;
+  }
+  .pin-box.filled { border-color: rgba(255,255,255,.7); background: rgba(0,0,0,.32); }
+  .pin-box:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .pin-box.next { border-color: #ffd166; box-shadow: 0 0 0 3px rgba(255, 209, 102, .22); }
+
+  .pin-row.shake { animation: shake .4s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    15% { transform: translateX(-8px); }
+    30% { transform: translateX(7px); }
+    45% { transform: translateX(-6px); }
+    60% { transform: translateX(5px); }
+    75% { transform: translateX(-3px); }
+  }
+
+  .pin-err { text-align: center; font-size: 10px; color: #ffd8db; min-height: 15px; font-weight: 600; }
+  .pin-err.show { color: #fff; background: rgba(0,0,0,.32); border-radius: 6px; padding: 3px 6px; }
+
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    max-width: 250px;
+    margin: 6px auto 0;
+    flex: 0 0 auto;
+  }
+  .key {
+    appearance: none;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 650;
+    color: #fff;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 12px;
+    padding: 9px 0;
+    cursor: pointer;
+    transition: background .12s ease, transform .08s ease;
+    font-variant-numeric: tabular-nums;
+  }
+  .key:hover { background: rgba(255,255,255,.2); }
+  .key:active { transform: scale(.96); background: rgba(255,255,255,.28); }
+  .key.small { font-size: 13px; }
+  .key.spacer { visibility: hidden; }
+
+  .g-actions { margin-top: 12px; flex: 0 0 auto; }
+  .btn-locked {
+    appearance: none;
+    font: inherit;
+    width: 100%;
+    border: 1px solid rgba(255,255,255,.24);
+    border-radius: 13px;
+    padding: 12px;
+    font-size: 12.5px;
+    font-weight: 750;
+    color: rgba(255,255,255,.6);
+    background: rgba(0,0,0,.26);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: not-allowed;
+    transition: all .2s ease;
+  }
+  .btn-unlock {
+    appearance: none;
+    font: inherit;
+    width: 100%;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    padding: 13px;
+    font-size: 13px;
+    font-weight: 780;
+    color: #0a3d24;
+    background: linear-gradient(135deg, #7ef0b6, #35d68d);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    animation: unlock-in .35s cubic-bezier(.2, .9, .3, 1.3) both;
+  }
+  @keyframes unlock-in { from { opacity: 0; transform: scale(.94); } }
+  .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+  .btn-row .btn {
+    flex: 1 1 0;
+    margin-top: 0;
+    font-size: 10.5px;
+    padding: 9px 8px;
+    border-radius: 11px;
+  }
+  .btn.alert {
+    background: rgba(255,255,255,.14);
+    border-color: rgba(255,255,255,.3);
+    color: #fff;
+  }
+  .btn.alert:hover { background: rgba(255,255,255,.24); }
+  .btn.safe {
+    background: #fff;
+    color: #8e0d18;
+    border-color: #fff;
+  }
+  .btn.safe:hover { background: #ffe9ea; }
+  .btn.alert.done { background: rgba(88, 235, 160, .22); border-color: rgba(140, 250, 190, .5); color: #eafff4; }
+
+  .g-foot { margin-top: 9px; font-size: 8.5px; line-height: 1.4; color: rgba(255,255,255,.55); text-align: center; flex: 0 0 auto; }
+
+  /* ---------- success ---------- */
+  #s4 {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    background: #fff;
+    padding: 18px 16px;
+    text-align: center;
+    overflow-y: auto;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  #s4 > * { flex: 0 0 auto; }
+  #s4 .receipt, #s4 #doneBtn, #s4 .foot-note { width: 100%; max-width: 340px; }
+  .success-mark {
+    width: 62px; height: 62px;
+    border-radius: 50%;
+    margin: 10px auto 10px;
+    display: grid;
+    place-items: center;
+    font-size: 30px;
+    color: #fff;
+    background: linear-gradient(150deg, #22c97a, #0b8f52);
+    box-shadow: 0 12px 26px rgba(15, 157, 88, .3);
+    animation: pop .3s cubic-bezier(.2, .9, .3, 1.3) both;
+  }
+  .success-title { margin: 0; font-size: 18px; font-weight: 780; letter-spacing: -.01em; }
+  .success-amt { font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 0; }
+  .success-to { font-size: 11px; color: var(--muted); margin: 3px 0 0; }
+  .receipt {
+    margin-top: 16px;
+    width: 100%;
+    text-align: left;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 4px 12px;
+    background: #fcfdff;
+  }
+  .receipt-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-size: 11px; }
+  .receipt-row + .receipt-row { border-top: 1px dashed #edf0f6; }
+  .receipt-row .k { color: var(--muted); flex: 0 0 auto; }
+  .receipt-row .v { margin-left: auto; font-weight: 650; text-align: right; max-width: 62%; overflow-wrap: anywhere; }
+  #doneBtn { margin-top: 16px; }
+
+  /* ---------------- demo tab bar ---------------- */
+  .demobar {
+    flex: 0 0 auto;
+    width: min(404px, 100%);
+    display: flex;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 16px;
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 12px 30px rgba(0,0,0,.35);
+    backdrop-filter: blur(10px);
+  }
+  .demo-tab {
+    appearance: none;
+    font: inherit;
+    flex: 1 1 0;
+    border: none;
+    background: transparent;
+    color: #b9c3d8;
+    border-radius: 11px;
+    padding: 7px 4px;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: .005em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: all .16s ease;
+    white-space: nowrap;
+  }
+  .demo-tab .num {
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 8.5px;
+    font-weight: 800;
+    background: rgba(255,255,255,.14);
+    color: #e6ecfb;
+    flex: 0 0 auto;
+  }
+  .demo-tab:hover { color: #e6ecfb; background: rgba(255,255,255,.07); }
+  .demo-tab.on { background: rgba(255,255,255,.94); color: #17203a; box-shadow: 0 3px 10px rgba(0,0,0,.18); }
+  .demo-tab.on .num { background: #2f2fbf; color: #fff; }
+
+  /* toast */
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translate(-50%, 14px);
+    z-index: 90;
+    max-width: 90%;
+    background: #101827;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 999px;
+    box-shadow: 0 12px 30px rgba(0,0,0,.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: all .22s ease;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 380px) {
+    .pin-box { width: 42px; height: 46px; font-size: 19px; }
+    .demo-tab { font-size: 9px; }
+  }
+  @media (max-height: 760px) {
+    .sim-note { display: none; }
+    .wave { height: 20px; margin: 5px 0 4px; }
+    .transcript { max-height: 34px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wave span { animation: none; transform: scaleY(.45); }
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sb-right"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>
+      </div>
+
+      <!-- SIMULATOR BAR -->
+      <div class="simbar">
+        <div class="simbar-row">
+          <label class="sim-label" for="callToggle">
+            <span class="spark" aria-hidden="true">📞</span>
+            Simulate Incoming Unknown Call
+          </label>
+          <span class="switch">
+            <input type="checkbox" id="callToggle" role="switch" aria-label="Simulate Incoming Unknown Call" />
+            <span class="track"></span>
+          </span>
+        </div>
+        <div class="sim-note"><span class="ai-live-dot" id="aiStatusDot"></span><span id="simNote">KavachAI engine: connecting…</span></div>
+      </div>
+
+      <!-- ACTIVE CALL BANNER -->
+      <div class="callbar" id="callBar">
+        <div class="call-top">
+          <span class="call-live">LIVE</span>
+          <span class="call-num">+91 98204 71903</span>
+          <span class="call-dur" id="callDur">00:00</span>
+          <span class="call-dur" id="callAi">AI —</span>
+          <span class="call-spacer"></span>
+          <button class="call-btn" id="muteBtn" type="button">Mute</button>
+          <button class="call-btn" id="replayBtn" type="button">Replay</button>
+        </div>
+        <div class="wave" id="wave" aria-hidden="true"></div>
+        <div class="transcript" id="transcript">
+          <span class="tr-line idle">Connecting secure line…</span>
+        </div>
+      </div>
+
+      <!-- SCREENS -->
+      <div class="screens" id="screens">
+
+        <!-- SCREEN 1 -->
+        <section class="screen active" id="s1" aria-label="Payment screen">
+          <div class="app-head">
+            <div class="brand-row">
+              <div class="brand-mark">P</div>
+              <div class="brand-name">PayGuard UPI</div>
+              <span class="brand-pill">🛡 Protected</span>
+            </div>
+            <h1 class="head-title">Send Money</h1>
+            <p class="head-sub">UPI transfer · instant &amp; free</p>
+          </div>
+
+          <div class="body">
+            <div class="card">
+              <div class="payee">
+                <div class="avatar" id="payeeAvatar">RB</div>
+                <div class="payee-meta">
+                  <div class="payee-name">
+                    <span id="payeeName">RBI Safe Custody Desk</span>
+                    <span class="badge danger" id="payeeBadge">Unverified</span>
+                  </div>
+                  <div class="payee-upi" id="payeeUpi">rbi.custody.verify@okaxis</div>
+                </div>
+              </div>
+              <div class="chips" id="payeeChips" role="group" aria-label="Quick switch payee">
+                <button class="chip on" type="button" data-payee="0">🏛 RBI Desk</button>
+                <button class="chip" type="button" data-payee="1">🛒 Kirana Store <span class="tick">✓</span></button>
+                <button class="chip" type="button" data-payee="2">👤 Priya (Trusted)</button>
+              </div>
+            </div>
+
+            <div class="section-label">Amount</div>
+            <div class="card amount-card">
+              <div class="amount-row">
+                <span class="rupee">₹</span>
+                <input id="amountInput" type="text" inputmode="numeric" autocomplete="off" value="50,000" aria-label="Amount in rupees" />
+              </div>
+              <div class="chips" id="amountChips" role="group" aria-label="Quick amounts">
+                <button class="chip" type="button" data-amount="500">₹500</button>
+                <button class="chip" type="button" data-amount="5000">₹5,000</button>
+                <button class="chip" type="button" data-amount="25000">₹25,000</button>
+                <button class="chip on" type="button" data-amount="50000">₹50,000</button>
+              </div>
+            </div>
+
+            <div class="section-label">Transfer details</div>
+            <div class="card" style="padding:2px 12px;">
+              <div class="field">
+                <label for="noteInput">Note</label>
+                <input id="noteInput" type="text" maxlength="40" placeholder="Add a note (optional)" />
+              </div>
+              <div class="field">
+                <label for="bankSelect">Paying from</label>
+                <select id="bankSelect">
+                  <option>HDFC Bank •••• 4821</option>
+                  <option>ICICI Bank •••• 1190</option>
+                  <option>State Bank of India •••• 7734</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="section-label">KavachAI call analysis</div>
+            <div class="card ai-panel" id="aiPanel">
+              <div class="ai-head">
+                <span class="ai-dot"></span>
+                <span class="ai-name">KavachAI</span>
+                <span class="ai-engine" id="aiEngine">checking engine…</span>
+                <span class="ai-score" id="aiScore">—<small>/100</small></span>
+              </div>
+              <div class="ai-bars">
+                <div class="ai-meter">
+                  <div class="ai-meter-top"><span>Scam text</span><b id="aiTextVal">—</b></div>
+                  <div class="ai-track"><i id="aiTextBar"></i></div>
+                </div>
+                <div class="ai-meter">
+                  <div class="ai-meter-top"><span>AI voice</span><b id="aiVoiceVal">—</b></div>
+                  <div class="ai-track"><i id="aiVoiceBar"></i></div>
+                </div>
+              </div>
+              <div class="ai-signals" id="aiSignals">No active call — analysis idle.</div>
+              <div class="ai-api" id="aiApiRow" hidden>
+                <span>API</span><code id="aiApiBase">—</code>
+                <button class="ai-api-btn" id="apiModeBtn" type="button">Mode: —</button>
+              </div>
+            </div>
+
+            <div class="card risk-card low" id="riskCard">
+              <div class="risk-top">
+                <span class="risk-dot"></span>
+                <span class="risk-title" id="riskTitle">Low risk</span>
+                <span class="risk-pill" id="riskPill">Safe</span>
+              </div>
+              <div class="risk-track"><div id="riskFill"></div></div>
+              <div class="risk-desc" id="riskDesc">No active unknown call detected. Verify the payee name before paying.</div>
+            </div>
+
+            <button class="pay-btn" id="payBtn" type="button">
+              <span id="payLabel">Pay ₹50,000</span>
+            </button>
+            <div class="foot-note">Protected by PayGuard · UPI PIN is never shared with the payee.<br />Demo prototype — no money moves.</div>
+          </div>
+        </section>
+
+        <!-- SCREEN 2 -->
+        <section class="screen overlay" id="s2" aria-label="Medium risk warning" role="dialog" aria-modal="true">
+          <div class="warn-card">
+            <div class="warn-icon" aria-hidden="true">⚠</div>
+            <h2 class="warn-title">Hold on — this looks risky</h2>
+            <p class="warn-sub">PayGuard detected an unknown call during this payment</p>
+            <p class="warn-msg">Active unknown call detected — police and banks never ask for money on a call</p>
+            <p class="warn-evidence" id="warnEvidence"></p>
+
+            <div class="countdown-wrap">
+              <div class="ring-wrap" aria-hidden="true">
+                <svg class="ring" viewBox="0 0 100 100">
+                  <circle class="ring-bg" cx="50" cy="50" r="42"></circle>
+                  <circle class="ring-fg" id="ringFg" cx="50" cy="50" r="42" transform="rotate(-90 50 50)"></circle>
+                </svg>
+                <div class="ring-num">
+                  <span id="cdNum">15</span>
+                  <small>sec</small>
+                </div>
+              </div>
+              <div class="countdown-copy">
+                <b>Cool-off period</b>
+                Read the warning. You can only continue after the 15-second timer finishes.
+              </div>
+            </div>
+
+            <button class="btn cancel-green" id="cancelCallBtn" type="button">☎ Cancel Payment &amp; End Call</button>
+            <button class="btn ghost" id="continueBtn" type="button" disabled>
+              <span id="continueText">Continue Anyway</span>
+              <span class="wait" id="continueWait">(15s)</span>
+            </button>
+            <button class="ff-link" id="ffLink" type="button">Fast-forward timer (Demo)</button>
+          </div>
+        </section>
+
+        <!-- SCREEN 4 (success) -->
+        <section class="screen" id="s4" aria-label="Payment successful" role="dialog" aria-modal="true">
+          <div class="success-mark" aria-hidden="true">✓</div>
+          <h2 class="success-title">Payment Successful</h2>
+          <div class="success-amt" id="successAmt">₹50,000</div>
+          <p class="success-to" id="successTo">to RBI Safe Custody Desk</p>
+          <div class="receipt">
+            <div class="receipt-row"><span class="k">To (UPI ID)</span><span class="v" id="successUpi">rbi.custody.verify@okaxis</span></div>
+            <div class="receipt-row"><span class="k">From</span><span class="v" id="successBank">HDFC Bank •••• 4821</span></div>
+            <div class="receipt-row"><span class="k">UPI reference</span><span class="v" id="successRef">—</span></div>
+            <div class="receipt-row"><span class="k">Time</span><span class="v" id="successTime">—</span></div>
+          </div>
+          <button class="btn cancel-green" id="doneBtn" type="button" style="width:100%;margin-top:16px;">Done</button>
+          <div class="foot-note">Simulated transaction · no real money moved.</div>
+        </section>
+      </div>
+
+      <!-- SCREEN 3 (full-screen, covers everything) -->
+      <section class="screen guardian" id="s3" aria-label="High risk guardian lock" role="dialog" aria-modal="true">
+        <div class="g-top">
+          <div class="g-lock" aria-hidden="true">🔒</div>
+          <div>
+            <div class="g-kicker">High risk · Guardian Lock</div>
+          </div>
+          <span class="g-ai-chip" id="gAiChip">AI —</span>
+          <button class="g-close" id="guardianClose" type="button">Back</button>
+        </div>
+
+        <h2 class="g-title">Payment blocked for your safety</h2>
+        <p class="g-sub">This transfer is going to an unverified payee while an unknown call is active. Enter your Trusted Family Guardian PIN to unlock.</p>
+
+        <div class="g-summary">
+          <div class="g-amount" id="gAmount">₹50,000</div>
+          <div class="g-to">
+            <small>To</small>
+            <div id="gPayee">RBI Safe Custody Desk</div>
+          </div>
+          <span class="g-high">HIGH RISK</span>
+        </div>
+
+        <div class="pin-wrap">
+          <div class="pin-head">
+            <strong>Guardian PIN</strong>
+            <span>4 digits</span>
+            <span class="demo-pin">Demo PIN: 2468</span>
+          </div>
+          <div class="pin-row" id="pinRow">
+            <div class="pin-box next" data-box="0"></div>
+            <div class="pin-box" data-box="1"></div>
+            <div class="pin-box" data-box="2"></div>
+            <div class="pin-box" data-box="3"></div>
+          </div>
+          <div class="pin-err" id="pinErr" role="status" aria-live="polite"></div>
+
+          <div class="keypad" id="keypad">
+            <button class="key" type="button" data-key="1">1</button>
+            <button class="key" type="button" data-key="2">2</button>
+            <button class="key" type="button" data-key="3">3</button>
+            <button class="key" type="button" data-key="4">4</button>
+            <button class="key" type="button" data-key="5">5</button>
+            <button class="key" type="button" data-key="6">6</button>
+            <button class="key" type="button" data-key="7">7</button>
+            <button class="key" type="button" data-key="8">8</button>
+            <button class="key" type="button" data-key="9">9</button>
+            <button class="key small" type="button" data-key="clear">ABC</button>
+            <button class="key" type="button" data-key="0">0</button>
+            <button class="key small" type="button" data-key="del">⌫</button>
+          </div>
+        </div>
+
+        <div class="g-actions">
+          <button class="btn-locked" id="gPayLocked" type="button" disabled>🔒 Locked — enter Guardian PIN to pay</button>
+          <button class="btn-unlock" id="gPay" type="button" hidden>Pay <span id="gPayAmt">₹50,000</span> now</button>
+          <div class="btn-row">
+            <button class="btn alert" id="alertGuardian" type="button">Alert Guardian</button>
+            <button class="btn safe" id="cancelSafely" type="button">Cancel Safely</button>
+          </div>
+        </div>
+        <div class="g-foot">Guardian: A. Sharma · +91 90000 4321 · PIN verified on this device only</div>
+      </section>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- DEMO TAB BAR -->
+    <nav class="demobar" aria-label="Demo screens">
+      <button class="demo-tab on" type="button" data-tab="1"><span class="num">1</span> Payment</button>
+      <button class="demo-tab" type="button" data-tab="2"><span class="num">2</span> Medium Risk</button>
+      <button class="demo-tab" type="button" data-tab="3"><span class="num">3</span> Guardian Lock</button>
+    </nav>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------------------------- data ---------------------------------- */
+  var PAYEES = [
+    {
+      name: "RBI Safe Custody Desk",
+      upi: "rbi.custody.verify@okaxis",
+      initials: "RB",
+      kind: "unverified",
+      badge: "Unverified",
+      badgeClass: "danger"
+    },
+    {
+      name: "Sharma Kirana Store",
+      upi: "sharma.kirana@okhdfcbank",
+      initials: "SK",
+      kind: "verified",
+      badge: "Verified merchant",
+      badgeClass: "ok"
+    },
+    {
+      name: "Priya Sharma",
+      upi: "priya.sharma@okicici",
+      initials: "PS",
+      kind: "trusted",
+      badge: "Trusted contact",
+      badgeClass: "info"
+    }
+  ];
+
+  var SCRIPT = [
+    { who: "Caller", text: "Hello, am I speaking with Mr. Sharma? This is Inspector R. Verma from the Cyber Crime Cell, Mumbai." },
+    { who: "Caller", text: "Your Aadhaar number is linked to a money laundering case. FIR number seventy four of two thousand twenty six has been registered against you." },
+    { who: "Caller", text: "A digital arrest order has been issued. Do not disconnect this call and do not inform your family, or we will send a team to your address." },
+    { who: "Caller", text: "To prove your innocence, transfer fifty thousand rupees to the RBI Safe Custody Desk immediately. The amount is fully refundable after verification." },
+    { who: "Caller", text: "Open your UPI app now and pay to rbi dot custody dot verify at okaxis. I am waiting on this line. Do not cut the call." },
+    { who: "Caller", text: "You have ten minutes. If the transfer is not completed, a non bailable warrant will be issued in your name tonight." }
+  ];
+
+  /* ---------------------------------- refs ---------------------------------- */
+  var $ = function (id) { return document.getElementById(id); };
+
+  var phone = $("phone");
+  var callToggle = $("callToggle");
+  var callBar = $("callBar");
+  var callDur = $("callDur");
+  var waveEl = $("wave");
+  var transcriptEl = $("transcript");
+  var muteBtn = $("muteBtn");
+  var replayBtn = $("replayBtn");
+
+  var s1 = $("s1"), s2 = $("s2"), s3 = $("s3"), s4 = $("s4");
+  var screens = { pay: s1, medium: s2, guardian: s3, success: s4 };
+
+  var payeeAvatar = $("payeeAvatar");
+  var payeeName = $("payeeName");
+  var payeeUpi = $("payeeUpi");
+  var payeeBadge = $("payeeBadge");
+  var payeeChips = $("payeeChips");
+  var amountInput = $("amountInput");
+  var amountChips = $("amountChips");
+  var noteInput = $("noteInput");
+  var bankSelect = $("bankSelect");
+  var riskCard = $("riskCard");
+  var riskTitle = $("riskTitle");
+  var riskPill = $("riskPill");
+  var riskFill = $("riskFill");
+  var riskDesc = $("riskDesc");
+  var payBtn = $("payBtn");
+  var payLabel = $("payLabel");
+
+  var ringFg = $("ringFg");
+  var cdNum = $("cdNum");
+  var continueBtn = $("continueBtn");
+  var continueText = $("continueText");
+  var continueWait = $("continueWait");
+  var ffLink = $("ffLink");
+  var cancelCallBtn = $("cancelCallBtn");
+
+  var pinRow = $("pinRow");
+  var pinBoxes = pinRow.querySelectorAll(".pin-box");
+  var pinErr = $("pinErr");
+  var keypad = $("keypad");
+  var gPayLocked = $("gPayLocked");
+  var gPay = $("gPay");
+  var gPayAmt = $("gPayAmt");
+  var gAmount = $("gAmount");
+  var gPayee = $("gPayee");
+  var alertGuardian = $("alertGuardian");
+  var cancelSafely = $("cancelSafely");
+  var guardianClose = $("guardianClose");
+
+  var toastEl = $("toast");
+  var demoTabs = document.querySelectorAll(".demo-tab");
+
+  var aiPanel = $("aiPanel");
+  var aiScore = $("aiScore");
+  var aiEngine = $("aiEngine");
+  var aiTextBar = $("aiTextBar");
+  var aiVoiceBar = $("aiVoiceBar");
+  var aiTextVal = $("aiTextVal");
+  var aiVoiceVal = $("aiVoiceVal");
+  var aiSignals = $("aiSignals");
+  var aiStatusDot = $("aiStatusDot");
+  var simNote = $("simNote");
+  var callAi = $("callAi");
+  var warnEvidence = $("warnEvidence");
+  var gAiChip = $("gAiChip");
+  var aiApiRow = $("aiApiRow");
+  var aiApiBase = $("aiApiBase");
+  var apiModeBtn = $("apiModeBtn");
+
+  /* --------------------------------- state --------------------------------- */
+  var state = {
+    screen: "pay",
+    amount: 50000,
+    payeeIndex: 0,
+    callActive: false,
+    muted: false,
+    remaining: 15,
+    pin: "",
+    unlocked: false,
+    guardianAlerted: false,
+    callStart: 0,
+    callTimer: null,
+    countdownTimer: null,
+    lineIndex: 0,
+    speakTimer: null,
+    ringtoneCtx: null
+  };
+
+  var SPEECH_OK = typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance !== "undefined";
+  var CD_TOTAL = 15;
+  var RING_C = 263.9; /* 2 * PI * 42 */
+  var GUARDIAN_PIN = "2468";
+
+  function fmt(n) {
+    return Number(n || 0).toLocaleString("en-IN");
+  }
+
+  /* --------------------------------- toast --------------------------------- */
+  var toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2600);
+  }
+
+  /* -------------------------------- waveform ------------------------------- */
+  (function buildWave() {
+    for (var i = 0; i < 28; i++) {
+      var bar = document.createElement("span");
+      bar.style.animationDuration = (0.7 + Math.random() * 0.7).toFixed(2) + "s";
+      bar.style.animationDelay = (Math.random() * 0.8).toFixed(2) + "s";
+      waveEl.appendChild(bar);
+    }
+  })();
+
+  /* -------------------------------- ringtone ------------------------------- */
+  function playRingtone() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!state.ringtoneCtx) state.ringtoneCtx = new AC();
+      var ctx = state.ringtoneCtx;
+      if (ctx.state === "suspended") { ctx.resume(); }
+      var t0 = ctx.currentTime + 0.03;
+      /* two short rings of a classic "unknown number" double tone */
+      var rings = [0, 0.9];
+      rings.forEach(function (offset) {
+        [0, 0.45].forEach(function (beat) {
+          var o = ctx.createOscillator();
+          var g = ctx.createGain();
+          o.type = "sine";
+          o.frequency.value = 880;
+          var start = t0 + offset + beat;
+          var dur = 0.34;
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.exponentialRampToValueAtTime(0.07, start + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(start);
+          o.stop(start + dur + 0.02);
+        });
+      });
+    } catch (e) { /* audio is a nice-to-have */ }
+  }
+
+  /* --------------------------------- speech -------------------------------- */
+  var voice = null;
+  function pickVoice() {
+    if (!SPEECH_OK) return;
+    var voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return;
+    voice =
+      voices.find(function (v) { return /en[-_]IN/i.test(v.lang); }) ||
+      voices.find(function (v) { return /en[-_]GB/i.test(v.lang); }) ||
+      voices.find(function (v) { return /^en/i.test(v.lang); }) ||
+      voices[0];
+  }
+  if (SPEECH_OK) {
+    pickVoice();
+    if (typeof window.speechSynthesis.addEventListener === "function") {
+      window.speechSynthesis.addEventListener("voiceschanged", pickVoice);
+    } else {
+      window.speechSynthesis.onvoiceschanged = pickVoice;
+    }
+  }
+
+  function transcriptLine(line) {
+    var idle = transcriptEl.querySelector(".idle");
+    if (idle) transcriptEl.innerHTML = "";
+    heard.push(line.text);
+    scheduleAi();
+    var row = document.createElement("span");
+    row.className = "tr-line";
+    var who = document.createElement("span");
+    who.className = "who";
+    who.textContent = line.who + ":";
+    row.appendChild(who);
+    row.appendChild(document.createTextNode(line.text));
+    transcriptEl.appendChild(row);
+    while (transcriptEl.children.length > 3) {
+      transcriptEl.removeChild(transcriptEl.firstChild);
+    }
+    transcriptEl.scrollTop = transcriptEl.scrollHeight;
+  }
+
+  function clearSpeechTimer() {
+    if (state.speakTimer) { clearTimeout(state.speakTimer); state.speakTimer = null; }
+  }
+
+  function speakLine(index) {
+    clearSpeechTimer();
+    if (!state.callActive || state.muted) return;
+    var line = SCRIPT[index % SCRIPT.length];
+
+    /* Android WebView has no Web Speech API: speak through the native bridge. */
+    if (nativeTts()) {
+      transcriptLine(line);
+      state.lineIndex = index + 1;
+      try { window.KavachTts.speak(line.text); } catch (e) {}
+      return;
+    }
+
+    if (!SPEECH_OK) {
+      /* Fallback: still drive the live transcript if speech is unavailable */
+      transcriptLine(line);
+      state.speakTimer = setTimeout(function () {
+        state.lineIndex = index + 1;
+        speakLine(index + 1);
+      }, 3200);
+      return;
+    }
+
+    var utter = new SpeechSynthesisUtterance(line.text);
+    utter.lang = "en-IN";
+    utter.rate = 0.98;
+    utter.pitch = 0.82;
+    if (voice) utter.voice = voice;
+
+    utter.onstart = function () {
+      if (!state.callActive) return;
+      transcriptLine(line);
+    };
+    utter.onend = function () {
+      if (!state.callActive || state.muted) return;
+      state.lineIndex = index + 1;
+      state.speakTimer = setTimeout(function () {
+        if (state.callActive && !state.muted) speakLine(index + 1);
+      }, 480);
+    };
+    utter.onerror = function () {
+      if (!state.callActive || state.muted) return;
+      state.lineIndex = index + 1;
+      state.speakTimer = setTimeout(function () {
+        if (state.callActive && !state.muted) speakLine(index + 1);
+      }, 800);
+    };
+
+    try {
+      window.speechSynthesis.speak(utter);
+      /* If the engine never fires onstart (some browsers stall without a gesture), keep transcript moving */
+      state.speakTimer = setTimeout(function () {
+        if (!state.callActive || state.muted) return;
+        if (transcriptEl.textContent.indexOf(line.text.slice(0, 18)) === -1) transcriptLine(line);
+      }, 1200);
+    } catch (e) {
+      transcriptLine(line);
+    }
+  }
+
+  function stopSpeech() {
+    clearSpeechTimer();
+    try {
+      if (window.KavachTts && typeof window.KavachTts.stop === "function") window.KavachTts.stop();
+    } catch (e) {}
+    if (SPEECH_OK) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  }
+
+  /* --------------------------------- call ui -------------------------------- */
+  function startCall() {
+    if (state.callActive) return;
+    state.callActive = true;
+    state.muted = false;
+    state.lineIndex = 0;
+    state.callStart = Date.now();
+
+    callToggle.checked = true;
+    callBar.classList.add("show");
+    waveEl.classList.remove("muted");
+    muteBtn.textContent = "Mute";
+    muteBtn.classList.remove("on");
+    transcriptEl.innerHTML = '<span class="tr-line idle">Connecting secure line…</span>';
+    callDur.textContent = "00:00";
+
+    resetAiAnalysis();
+    playRingtone();
+    updateRisk();
+
+    clearInterval(state.callTimer);
+    state.callTimer = setInterval(function () {
+      if (!state.callActive) return;
+      var secs = Math.floor((Date.now() - state.callStart) / 1000);
+      var m = String(Math.floor(secs / 60)).padStart(2, "0");
+      var s = String(secs % 60).padStart(2, "0");
+      callDur.textContent = m + ":" + s;
+    }, 1000);
+
+    state.speakTimer = setTimeout(function () {
+      if (state.callActive && !state.muted) speakLine(0);
+    }, 950);
+  }
+
+  function endCall(silent) {
+    if (!state.callActive) return;
+    state.callActive = false;
+    state.muted = false;
+    callToggle.checked = false;
+    callBar.classList.remove("show");
+    waveEl.classList.add("muted");
+    clearInterval(state.callTimer);
+    state.callTimer = null;
+    stopSpeech();
+    resetAiAnalysis();
+    updateRisk();
+    if (!silent) toast("Unknown call ended. Stay safe.");
+  }
+
+  function setMuted(muted) {
+    if (!state.callActive) return;
+    state.muted = muted;
+    muteBtn.classList.toggle("on", muted);
+    muteBtn.textContent = muted ? "Unmute" : "Mute";
+    waveEl.classList.toggle("muted", muted);
+
+    if (muted) {
+      stopSpeech();
+    } else {
+      /* resume from the current line */
+      state.speakTimer = setTimeout(function () {
+        if (state.callActive && !state.muted) speakLine(state.lineIndex);
+      }, 200);
+    }
+  }
+
+  function replayScript() {
+    if (!state.callActive) { startCall(); return; }
+    stopSpeech();
+    state.lineIndex = 0;
+    state.muted = false;
+    muteBtn.classList.remove("on");
+    muteBtn.textContent = "Mute";
+    waveEl.classList.remove("muted");
+    transcriptEl.innerHTML = '<span class="tr-line idle">Replaying recorded scam script…</span>';
+    toast("Replaying scam call from the beginning");
+    state.speakTimer = setTimeout(function () {
+      if (state.callActive && !state.muted) speakLine(0);
+    }, 350);
+  }
+
+  /* --------------------------------- risk ui -------------------------------- */
+  /* Risk level: KavachAI verdict first, local heuristics as the safety net. */
+  function effectiveLevel() {
+    var level;
+    if (state.callActive) {
+      level = (ai.online && ai.score !== null)
+        ? ai.level
+        : (state.amount >= 20000 ? "high" : "medium");
+      /* never let an unknown call pass silently, even on a low model score */
+      if (level === "low") level = "medium";
+    } else {
+      level = (ai.online && ai.score !== null) ? ai.level : "low";
+    }
+    return level;
+  }
+
+  function aiRiskLine() {
+    if (ai.online && ai.score !== null) {
+      return "KavachAI score " + ai.score + "/100 · " + ai.level + " risk";
+    }
+    return ai.online ? "KavachAI is analysing the call…" : "KavachAI offline — local heuristics only";
+  }
+
+  function updateRisk() {
+    var level = effectiveLevel();
+    var payee = PAYEES[state.payeeIndex];
+    var width = level === "high" ? 96 : level === "medium" ? 62 : 22;
+
+    riskCard.classList.remove("low", "medium", "high");
+    riskCard.classList.add(level);
+    riskFill.style.width = width + "%";
+
+    if (level === "high") {
+      riskTitle.textContent = "High risk";
+      riskPill.textContent = "Danger";
+      riskDesc.textContent = aiRiskLine() + ". Guardian PIN is required to continue.";
+    } else if (level === "medium") {
+      riskTitle.textContent = "Medium risk";
+      riskPill.textContent = "Caution";
+      riskDesc.textContent = aiRiskLine() + ". A 15-second warning will appear before this payment.";
+    } else {
+      riskTitle.textContent = "Low risk";
+      riskPill.textContent = "Safe";
+      riskDesc.textContent = payee.kind === "unverified"
+        ? "No scam pattern detected, but this payee is unverified. Confirm the UPI ID before paying."
+        : "No scam pattern detected. Verified payee details on file.";
+    }
+
+    payLabel.textContent = "Pay ₹" + fmt(state.amount);
+    gAmount.textContent = "₹" + fmt(state.amount);
+    gPayee.textContent = payee.name;
+    gPayAmt.textContent = "₹" + fmt(state.amount);
+  }
+
+  /* ------------------------------- screen mgmt ------------------------------ */
+  function stopCountdown() {
+    if (state.countdownTimer) { clearInterval(state.countdownTimer); state.countdownTimer = null; }
+  }
+
+  function show(name) {
+    state.screen = name;
+    Object.keys(screens).forEach(function (k) {
+      screens[k].classList.toggle("active", k === name);
+    });
+
+    var activeTab = name === "guardian" ? "3" : (name === "medium" ? "2" : "1");
+    demoTabs.forEach(function (t) {
+      t.classList.toggle("on", t.getAttribute("data-tab") === activeTab);
+    });
+
+    if (name !== "medium") stopCountdown();
+    if (name === "pay") resetGuardian(true);
+    if (name !== "guardian") resetGuardian(true);
+    phone.scrollTop = 0;
+  }
+
+  /* ------------------------------- screen 1 logic --------------------------- */
+  function renderPayee() {
+    var p = PAYEES[state.payeeIndex];
+    payeeName.textContent = p.name;
+    payeeUpi.textContent = p.upi;
+    payeeAvatar.textContent = p.initials;
+    payeeAvatar.className = "avatar " + p.kind;
+    payeeBadge.textContent = p.badge;
+    payeeBadge.className = "badge " + p.badgeClass;
+
+    payeeChips.querySelectorAll(".chip").forEach(function (chip) {
+      chip.classList.toggle("on", Number(chip.getAttribute("data-payee")) === state.payeeIndex);
+    });
+  }
+
+  function setAmount(raw) {
+    var n = Number(String(raw).replace(/[^\d]/g, ""));
+    if (!isFinite(n)) n = 0;
+    n = Math.min(n, 9999999);
+    state.amount = n;
+    amountInput.value = n ? fmt(n) : "";
+    amountChips.querySelectorAll(".chip").forEach(function (c) {
+      c.classList.toggle("on", Number(c.getAttribute("data-amount")) === n);
+    });
+    payBtn.disabled = n <= 0;
+    updateRisk();
+  }
+
+  payeeChips.addEventListener("click", function (e) {
+    var chip = e.target.closest(".chip");
+    if (!chip) return;
+    state.payeeIndex = Number(chip.getAttribute("data-payee"));
+    renderPayee();
+    updateRisk();
+  });
+
+  amountChips.addEventListener("click", function (e) {
+    var chip = e.target.closest(".chip");
+    if (!chip) return;
+    setAmount(chip.getAttribute("data-amount"));
+  });
+
+  amountInput.addEventListener("input", function () {
+    var digits = amountInput.value.replace(/[^\d]/g, "").slice(0, 7);
+    setAmount(digits || "0");
+  });
+  amountInput.addEventListener("blur", function () {
+    setAmount(state.amount);
+  });
+
+  noteInput.addEventListener("input", function () {
+    noteInput.value = noteInput.value.slice(0, 40);
+  });
+
+  bankSelect.addEventListener("change", function () {
+    $("successBank").textContent = bankSelect.value;
+  });
+
+  /* --------------------------------- payment -------------------------------- */
+  function doPay() {
+    if (state.amount <= 0) {
+      toast("Enter an amount to pay");
+      return;
+    }
+    var level = effectiveLevel();
+    if (level === "high") openGuardian();
+    else if (level === "medium") openMedium();
+    else showSuccess();
+  }
+
+  function showSuccess() {
+    $("successAmt").textContent = "₹" + fmt(state.amount);
+    $("successTo").textContent = "to " + PAYEES[state.payeeIndex].name;
+    $("successUpi").textContent = PAYEES[state.payeeIndex].upi;
+    $("successBank").textContent = bankSelect.value;
+    $("successRef").textContent = "PG" + Date.now().toString().slice(-10);
+    $("successTime").textContent = new Date().toLocaleString("en-IN", {
+      day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"
+    });
+    show("success");
+    if (state.callActive) {
+      endCall(true);
+      toast("Call ended · payment recorded in demo mode");
+    }
+  }
+
+  /* ------------------------------ screen 2 logic ---------------------------- */
+  function renderCountdown() {
+    var left = Math.max(0, state.remaining);
+    var whole = Math.ceil(left);
+    cdNum.textContent = String(whole);
+    ringFg.style.strokeDashoffset = String(RING_C * (1 - left / CD_TOTAL));
+
+    var ready = left <= 0;
+    continueBtn.disabled = !ready;
+    continueBtn.classList.toggle("ready", ready);
+    continueWait.textContent = ready ? "" : "(" + whole + "s)";
+    ffLink.classList.toggle("hide", ready);
+    ringFg.style.stroke = ready ? "#12b76a" : "#f59e0b";
+    cdNum.style.color = ready ? "#0a7a4a" : "#a1600a";
+  }
+
+  function startCountdown() {
+    stopCountdown();
+    state.remaining = CD_TOTAL;
+    renderCountdown();
+    state.countdownTimer = setInterval(function () {
+      state.remaining = Math.max(0, state.remaining - 0.05);
+      renderCountdown();
+      if (state.remaining <= 0) stopCountdown();
+    }, 50);
+  }
+
+  function openMedium() {
+    show("medium");
+    fillWarnEvidence();
+    startCountdown();
+  }
+
+  function continuePayment() {
+    if (state.remaining > 0) return;
+    stopCountdown();
+    if (state.amount >= 20000 || effectiveLevel() === "high") {
+      openGuardian();
+    } else {
+      showSuccess();
+    }
+  }
+
+  continueBtn.addEventListener("click", continuePayment);
+
+  ffLink.addEventListener("click", function () {
+    state.remaining = 0;
+    stopCountdown();
+    renderCountdown();
+    toast("Timer fast-forwarded (demo)");
+  });
+
+  cancelCallBtn.addEventListener("click", function () {
+    stopCountdown();
+    show("pay");
+    endCall(true);
+    toast("Payment cancelled · unknown call ended");
+  });
+
+  /* ------------------------------ screen 3 logic ---------------------------- */
+  function resetGuardian(silent) {
+    state.pin = "";
+    state.unlocked = false;
+    state.guardianAlerted = false;
+    pinErr.textContent = "";
+    pinErr.classList.remove("show");
+    alertGuardian.classList.remove("done");
+    alertGuardian.textContent = "Alert Guardian";
+    gPay.hidden = true;
+    gPayLocked.hidden = false;
+    renderPin();
+    if (!silent) { /* nothing else */ }
+  }
+
+  function renderPin() {
+    pinBoxes.forEach(function (box, i) {
+      box.textContent = state.pin[i] ? state.pin[i] : "";
+      box.classList.toggle("filled", Boolean(state.pin[i]));
+      box.classList.toggle("next", !state.unlocked && i === state.pin.length);
+    });
+  }
+
+  function openGuardian() {
+    resetGuardian();
+    renderPin();
+    updateRisk();
+    fillGuardianAi();
+    show("guardian");
+  }
+
+  function pressDigit(d) {
+    if (state.unlocked) return;
+    if (state.pin.length >= 4) return;
+    pinErr.classList.remove("show");
+    pinErr.textContent = "";
+    state.pin += d;
+    renderPin();
+    if (state.pin.length === 4) {
+      setTimeout(checkPin, 140);
+    }
+  }
+
+  function backspace() {
+    if (state.unlocked || !state.pin.length) return;
+    state.pin = state.pin.slice(0, -1);
+    pinErr.textContent = "";
+    pinErr.classList.remove("show");
+    renderPin();
+  }
+
+  function checkPin() {
+    if (state.pin.length < 4) return;
+    if (state.pin === GUARDIAN_PIN) {
+      state.unlocked = true;
+      renderPin();
+      pinErr.textContent = "Guardian verified · payment unlocked";
+      pinErr.classList.add("show");
+      pinErr.style.color = "#d9ffe9";
+      gPayLocked.hidden = true;
+      gPay.hidden = false;
+      gPay.focus({ preventScroll: true });
+    } else {
+      pinErr.textContent = "Incorrect PIN — payment stays blocked";
+      pinErr.classList.add("show");
+      pinErr.style.color = "#fff";
+      pinRow.classList.remove("shake");
+      void pinRow.offsetWidth;
+      pinRow.classList.add("shake");
+      state.pin = "";
+      setTimeout(function () { renderPin(); }, 420);
+      setTimeout(function () {
+        if (!state.unlocked) { pinErr.textContent = ""; pinErr.classList.remove("show"); }
+      }, 2400);
+    }
+  }
+
+  keypad.addEventListener("click", function (e) {
+    var key = e.target.closest(".key");
+    if (!key) return;
+    var v = key.getAttribute("data-key");
+    if (v === "del") { backspace(); return; }
+    if (v === "clear") {
+      state.pin = "";
+      pinErr.textContent = "";
+      pinErr.classList.remove("show");
+      renderPin();
+      return;
+    }
+    pressDigit(v);
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (state.screen !== "guardian") return;
+    if (/^[0-9]$/.test(e.key)) { pressDigit(e.key); e.preventDefault(); }
+    else if (e.key === "Backspace") { backspace(); e.preventDefault(); }
+  });
+
+  gPay.addEventListener("click", function () {
+    if (!state.unlocked) return;
+    showSuccess();
+  });
+
+  alertGuardian.addEventListener("click", function () {
+    if (state.guardianAlerted) {
+      toast("Guardian already alerted");
+      return;
+    }
+    state.guardianAlerted = true;
+    alertGuardian.textContent = "Guardian Notified ✓";
+    alertGuardian.classList.add("done");
+    toast("SMS alert sent to guardian A. Sharma (+91 90000 4321)");
+  });
+
+  cancelSafely.addEventListener("click", function () {
+    endCall(true);
+    resetGuardian(true);
+    show("pay");
+    toast("Cancelled safely · payment blocked and call ended");
+  });
+
+  guardianClose.addEventListener("click", function () {
+    resetGuardian(true);
+    show("pay");
+  });
+
+  /* ------------------------------ KavachAI scoring API ---------------------- */
+  /* Inside the Android WebView shell the native bridge supplies the host:
+     emulator -> 10.0.2.2, USB phone -> 127.0.0.1 (adb reverse) or a LAN IP. */
+  var AI_BASE = (function () {
+    try {
+      if (window.KavachNative && typeof window.KavachNative.apiBase === "function") {
+        var bridged = String(window.KavachNative.apiBase() || "");
+        if (bridged) return bridged;
+      }
+    } catch (e) {}
+    return "http://127.0.0.1:8765";
+  })();
+  /* The simulated call has no real audio stream, so its voice-authenticity
+     dimension is scored from the project's own scam call clip. */
+  var AI_DEMO_AUDIO = "High_Risk.mp3";
+
+  var ai = {
+    online: false,
+    probed: false,
+    textEngine: "",
+    voiceEngine: "",
+    text: null,
+    voice: null,
+    score: null,
+    level: null,
+    signals: [],
+    seq: 0,
+    timer: null
+  };
+  var heard = [];
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function setAiStatus() {
+    aiStatusDot.classList.toggle("on", ai.online);
+    aiStatusDot.classList.toggle("off", !ai.online && ai.probed);
+    if (!ai.probed) {
+      simNote.textContent = "KavachAI engine: connecting…";
+    } else if (ai.online) {
+      simNote.textContent = "KavachAI online · text " + (ai.textEngine || "—") + " · voice " + (ai.voiceEngine || "—");
+    } else {
+      simNote.textContent = "KavachAI offline — run python kavach_api.py (local heuristics active)";
+    }
+    renderApiMode();
+  }
+
+  function probeAI() {
+    fetch(AI_BASE + "/api/health")
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (h) {
+        ai.online = true;
+        ai.probed = true;
+        ai.textEngine = (h.text_engine && h.text_engine.engine) || "text";
+        ai.voiceEngine = (h.voice_engine && h.voice_engine.engine) || "voice";
+        setAiStatus();
+        renderAi();
+        updateRisk();
+        if (state.callActive) scheduleAi();
+      })
+      .catch(function () {
+        ai.online = false;
+        ai.probed = true;
+        setAiStatus();
+        renderAi();
+        updateRisk();
+      });
+  }
+
+  function apiPost(path, body) {
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
+    return fetch(AI_BASE + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (r) {
+      if (timer) clearTimeout(timer);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).catch(function (err) {
+      if (timer) clearTimeout(timer);
+      throw err;
+    });
+  }
+
+  function scheduleAi() {
+    if (!ai.online || !heard.length) return;
+    clearTimeout(ai.timer);
+    ai.timer = setTimeout(analyzeCall, 450);
+  }
+
+  function analyzeCall() {
+    var transcript = heard.join(" ").slice(-3800);
+    if (!ai.online || !transcript.trim()) return;
+    var seq = ++ai.seq;
+    apiPost("/api/analyze", { transcript: transcript, audio: AI_DEMO_AUDIO })
+      .then(function (d) {
+        if (seq !== ai.seq) return;
+        ai.text = d.text_scam_probability;
+        ai.voice = d.voice_fake_probability;
+        ai.score = d.risk_score;
+        ai.level = d.level;
+        ai.signals = d.signals || [];
+        renderAi();
+        updateRisk();
+        if (state.screen === "medium") fillWarnEvidence();
+        if (state.screen === "guardian") fillGuardianAi();
+      })
+      .catch(function () {
+        ai.online = false;
+        ai.probed = true;
+        setAiStatus();
+        renderAi();
+        updateRisk();
+      });
+  }
+
+  function resetAiAnalysis() {
+    clearTimeout(ai.timer);
+    ai.seq++;
+    heard = [];
+    ai.text = null;
+    ai.voice = null;
+    ai.score = null;
+    ai.level = null;
+    ai.signals = [];
+    renderAi();
+    fillWarnEvidence();
+    fillGuardianAi();
+  }
+
+  function renderAi() {
+    var hasScore = ai.score !== null && ai.score !== undefined;
+    aiPanel.classList.remove("live", "medium", "high");
+    if (state.callActive) aiPanel.classList.add("live");
+    if (hasScore && ai.level) aiPanel.classList.add(ai.level);
+
+    aiScore.innerHTML = (hasScore ? ai.score : "—") + "<small>/100</small>";
+    aiTextVal.textContent = ai.text === null ? "—" : Math.round(ai.text * 100) + "%";
+    aiVoiceVal.textContent = ai.voice === null ? "—" : Math.round(ai.voice * 100) + "%";
+    aiTextBar.style.width = ai.text === null ? "0%" : Math.round(ai.text * 100) + "%";
+    aiVoiceBar.style.width = ai.voice === null ? "0%" : Math.round(ai.voice * 100) + "%";
+    aiEngine.textContent = ai.online
+      ? (ai.textEngine || "text") + " · " + (ai.voiceEngine || "voice")
+      : "offline";
+
+    if (hasScore) {
+      var chips = ai.signals.slice(0, 3).map(function (s) {
+        return '<span class="ai-sig">' + esc(s.label) + "</span>";
+      }).join("");
+      aiSignals.innerHTML = chips || "No scam phrases matched in this transcript.";
+    } else {
+      aiSignals.textContent = state.callActive
+        ? (ai.online ? "Listening to the call — scoring the transcript…" : "AI engine offline — local heuristics in use.")
+        : "No active call — analysis idle.";
+    }
+
+    callAi.textContent = "AI " + (hasScore ? ai.score : "—");
+  }
+
+  function fillWarnEvidence() {
+    var text = "";
+    if (ai.online && ai.score !== null) {
+      var labels = ai.signals.slice(0, 2).map(function (s) { return s.label.toLowerCase(); });
+      text = "KavachAI " + ai.score + "/100 · voice " + Math.round((ai.voice || 0) * 100) + "% AI-like"
+        + (labels.length ? " · " + labels.join(", ") : "");
+    }
+    warnEvidence.textContent = text;
+    warnEvidence.style.display = text ? "block" : "none";
+  }
+
+  function fillGuardianAi() {
+    gAiChip.textContent = (ai.online && ai.score !== null) ? "AI " + ai.score + "/100" : "AI —";
+  }
+
+  function nativeTts() {
+    try {
+      return !!(window.KavachTts && typeof window.KavachTts.available === "function" && window.KavachTts.available());
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* Called by MainActivity when a native utterance finishes. */
+  window.kavachTtsDone = function () {
+    if (!state.callActive || state.muted) return;
+    clearSpeechTimer();
+    state.speakTimer = setTimeout(function () {
+      if (state.callActive && !state.muted) speakLine(state.lineIndex);
+    }, 420);
+  };
+
+  function renderApiMode() {
+    if (!window.KavachNative || typeof window.KavachNative.apiMode !== "function") return;
+    aiApiBase.textContent = AI_BASE.replace(/^https?:\/\//, "");
+    apiModeBtn.textContent = "Mode: " + String(window.KavachNative.apiMode());
+  }
+
+  /* Tap the mode chip to cycle emulator -> usb -> lan and re-probe the API. */
+  function initApiSwitch() {
+    if (!window.KavachNative || typeof window.KavachNative.apiMode !== "function") return;
+    aiApiRow.hidden = false;
+    renderApiMode();
+    apiModeBtn.addEventListener("click", function () {
+      var modes = ["emulator", "usb", "lan"];
+      var current = String(window.KavachNative.apiMode());
+      var next = modes[(modes.indexOf(current) + 1) % modes.length];
+      AI_BASE = String(window.KavachNative.setApiMode(next));
+      clearTimeout(ai.timer);
+      ai.seq++;
+      heard = [];
+      ai.online = false;
+      ai.probed = false;
+      ai.text = null;
+      ai.voice = null;
+      ai.score = null;
+      ai.level = null;
+      ai.signals = [];
+      renderAi();
+      updateRisk();
+      setAiStatus();
+      renderApiMode();
+      probeAI();
+      toast("KavachAI API: " + AI_BASE);
+    });
+  }
+
+  /* ------------------------------ simulator wiring ------------------------- */
+  callToggle.addEventListener("change", function () {
+    if (callToggle.checked) startCall();
+    else endCall();
+  });
+
+  muteBtn.addEventListener("click", function () {
+    setMuted(!state.muted);
+    toast(state.muted ? "Call muted · script paused" : "Call unmuted");
+  });
+
+  replayBtn.addEventListener("click", replayScript);
+
+  payBtn.addEventListener("click", doPay);
+  $("doneBtn").addEventListener("click", function () {
+    show("pay");
+    resetGuardian(true);
+  });
+
+  demoTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      var n = tab.getAttribute("data-tab");
+      if (n === "1") {
+        show("pay");
+        resetGuardian(true);
+        return;
+      }
+      if (!state.callActive) startCall();
+      if (n === "2") openMedium();
+      if (n === "3") openGuardian();
+    });
+  });
+
+  /* -------------------------------- init ----------------------------------- */
+  renderPayee();
+  setAmount(50000);
+  renderPin();
+  updateRisk();
+  renderCountdown();
+  renderAi();
+  initApiSwitch();
+  probeAI();
+
+  if (!SPEECH_OK) {
+    transcriptEl.innerHTML = '<span class="tr-line idle">Speech synthesis unavailable — transcript will run on a timer.</span>';
+  }
+})();
+</script>
+</body>
+</html>

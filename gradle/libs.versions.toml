@@ -1,0 +1,7 @@
+[versions]
+# Pinned to what this machine has cached / installed:
+# Android Studio 2026.2.2, Gradle 9.3.1, AGP 9.1.1, SDK 37.
+agp = "9.1.1"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

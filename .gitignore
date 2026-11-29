@@ -16,3 +16,7 @@
 local.properties
 .env
 debug.keystore
+/app/build
+/kavach_api.log
+# generated from /index.html by the copyWebPrototype Gradle task
+/app/src/main/assets/index.html
