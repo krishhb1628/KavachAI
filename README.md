@@ -11,19 +11,19 @@
 
 **KavachAI stops "Digital Arrest" and voice-cloning scams *before* the user enters their UPI PIN.**
 
-![Traditional Fraud Engines vs KavachAI](https://github.com)
+<img src="visuals/privacy_and_comparison.png" alt="!Traditional Fraud Engines vs KavachAI" width="100%" />
 
 ---
 
 ## 🏗️ How It Works (Judge-Ready Technical Architecture)
 
-![KavachAI System Architecture](https://github.com)
+<img src="visuals/system_architecture.png" alt="KavachAI System Architecturees" width="100%" />
 
 ---
 
 ## 🚦 Multi-Signal Risk Scoring & Graduated Friction
 
-![Multi-Signal Risk Scoring and Intervention Tiers](https://github.com)
+<img src="visuals/risk_scoring_breakdown.png" alt="Multi-Signal Risk Scoring and Intervention Tiers" width="100%" />
 
 ---
 
